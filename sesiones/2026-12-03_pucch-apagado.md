@@ -27,4 +27,4 @@ A la mañana otro grupo usaba la B210, y el trabajo fue leer el código de OCUDU
   - se escribieron, en la carpeta local fuera de git, `observaciones_guia_santi.md` y `plan_ab_formas_onda.md`.
 
 ## Para retomar
-- Comparación A/B/A/B de formas de onda según `Escenario IPERF/plan_ab_formas_onda.md`.
+- Nada pendiente del escenario iperf. La comparación A/B de formas de onda se descartó por decisión del usuario (2026-12-03): la diferencia queda como cualitativa y la limitación está en el Google Doc.

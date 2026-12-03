@@ -52,7 +52,10 @@ Escenario pedido por los docentes: cargar la celda con iperf3 desde el Redmi (SI
   - el scheduler, en el commit `fd29649`;
   - `p0_nominal` y los PRB del F2 se descartaron, porque el Redmi no transmite el F2 de solo CSI: no es potencia.
   - Ver `investigacion/2026-12-03_pucch-f2-redmi-claude.md`.
-- Alternar CP-OFDM y DFT-s-OFDM en la misma sesión para cuantificar la diferencia.
+- ~~Alternar CP-OFDM y DFT-s-OFDM en la misma sesión para cuantificar la diferencia~~: se decidió no hacerlo (usuario, 2026-12-03).
+  - La comparación queda como cualitativa y con su justificación teórica: menor PAPR y MPR.
+  - El +57 % de n78 queda como orientativo.
+  - En las dos bandas, cada forma de onda se midió en un día distinto (24 y 25/11).
 - ~~El gNB tarda en frenar ("Could not stop application after 5 seconds. Forcing exit."): investigarlo~~: hecho el 2026-12-03.
   - la traba está en la parada de los streams de UHD;
   - `init: true` la acota a 5 s.
