@@ -1,6 +1,6 @@
-# 2026-12-03: scheduler, apagado del gNB y PUCCH F2 del Redmi (sin radio)
+# 2026-12-03: scheduler, apagado del gNB y PUCCH F2 del Redmi
 
-Otro grupo usaba la B210: todo fue lectura de código de OCUDU `release_26_10` y de logs de la PC de Santi. No se prendió nada.
+A la mañana otro grupo usaba la B210, y el trabajo fue leer el código de OCUDU `release_26_10` y los logs de la PC de Santi. A la tarde se hicieron las pruebas del apagado con la B210 en la PC de Santi; la celda la prendieron y la apagaron las personas.
 
 ## Qué se hizo
 - **Scheduler de OCUDU** frente a un CSI inválido o un CQI 0: verificado y corregido en el Google Doc y en `PROYECTO.md` (commit `fd29649`).
@@ -10,6 +10,8 @@ Otro grupo usaba la B210: todo fue lectura de código de OCUDU `release_26_10` y
   - fueron forzados 5 de 14 apagados el 3/11 y los 7 del escenario iperf.
   - prueba 1 con la B210: el SIGKILL del watchdog no tenía efecto porque el gNB era el PID 1 del contenedor, y cada apagado forzado esperaba los 30 s de `docker stop`;
   - arreglo `init: true` en `gnb-radio` (commit `93bb445`), copiado a la PC de Santi y verificado con la B210: el apagado forzado terminó a los 4,96 s.
+  - prueba 2 con la B210 (`gnb_b210_00101_n78_cpofdm_sinmetricas.yml`, 3 corridas): las 3 forzadas;
+  - con la captura de los hilos (`evidencia/10_apagado/`) se corrigió la conclusión: la traba está en la parada de los streams de UHD, no en las métricas ni en el control remoto.
 - **PUCCH F2 del Redmi** (`investigacion/2026-12-03_pucch-f2-redmi-claude.md`), revisada por un subagente de Claude porque Codex no estaba disponible (`revisiones/2026-12-03_subagente-claude-pucch-f2-redmi.md`):
   - el Redmi nunca manda el F2 "solo CSI"; en n78 los CQI vienen del F2 HARQ+CSI (74 %);
   - en n3 no llega ni el F2 HARQ+CSI, y los CSI "válidos" son falsas alarmas al azar;
@@ -20,7 +22,6 @@ Otro grupo usaba la B210: todo fue lectura de código de OCUDU `release_26_10` y
   - se escribieron, en la carpeta local fuera de git, `observaciones_guia_santi.md` y `plan_ab_formas_onda.md`.
 
 ## Para retomar
-- Prueba 2 del apagado con la B210 (nada simulado, decisión del usuario): una corrida sin métricas JSON ni control remoto. El gNB lo inicia una persona.
 - Con la B210: `cell_cfg.pucch.sinr_threshold` 0 dB contra `gnb_b210_00101_sincsi.yml` en n3 (requiere el ok para la configuración y para transmitir).
 - Investigar por qué en n3 no llega el F2 HARQ+CSI (comparar los recursos del set 1 entre n3 y n78 en los logs).
 - Comparación A/B/A/B de formas de onda según `Escenario IPERF/plan_ab_formas_onda.md`.
