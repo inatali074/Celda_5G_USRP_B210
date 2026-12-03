@@ -60,4 +60,4 @@ Escenario pedido por los docentes: cargar la celda con iperf3 desde el Redmi (SI
 - Quedan sin hacer dos hallazgos de Codex que son de scripts, no de la guía:
   - el paquete por pendrive no incluye la imagen `5g-dashboard`;
   - los Dockerfile clonan por etiqueta y fallan si la etiqueta se mueve.
-- La guía no se probó todavía en una PC limpia.
+- La guía se probó en otra PC y funcionó (informado por el usuario el 2026-12-03).
