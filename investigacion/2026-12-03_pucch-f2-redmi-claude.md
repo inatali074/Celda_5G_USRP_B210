@@ -1,52 +1,72 @@
-# PUCCH F2 del Redmi: el CSI no llega por falta de transmisión, no por falta de potencia
+# PUCCH F2 del Redmi: el CSI periódico "solo CSI" no se transmite
 
-Investigación de Claude, 2026-12-03. Solo lectura de logs del gNB (PC de Santi, `~/Descargas/Moviles/5gnacho/logs`) y del código de OCUDU `release_26_10` (`e0db566`). No se prendió nada.
+Investigación de Claude, 2026-12-03. Corregida el mismo día después de la revisión de `revisiones/2026-12-03_subagente-claude-pucch-f2-redmi.md`.
+
+Fuentes:
+- solo lectura de los logs del gNB en la PC de Santi (`~/Descargas/Moviles/5gnacho/logs`);
+- código de OCUDU `release_26_10` (`e0db566`).
+
+No se prendió nada.
 
 ## Pregunta
-En el escenario iperf, en n3 más del 99 % de los PUCCH F2 (CSI periódico) salen inválidos (`csi1=2222`), con SINR de −4 a −6 dB. Se había propuesto subir `pucch.p0_nominal` o dar más PRB al F2. ¿Es un problema de potencia?
+En el escenario iperf, en n3, más del 99 % de los PUCCH F2 salen inválidos (`csi1=2222`), con SINR de −4 a −6 dB. Se había propuesto subir `pucch.p0_nominal` o darle más PRB al F2. ¿Es un problema de potencia?
 
-## SINR media por tipo de UCI (Redmi, un solo UE)
-| Log | Banda | F1 con ACK | F1 con SR | F1 sin nada (DTX) | F2 válido | F2 inválido | PUSCH |
-|---|---|---|---|---|---|---|---|
-| 2026-11-25_173625 | n3 | 15,5 dB (405) | 11,1 dB (359) | −20,6 dB | −3,8 dB (55) | −4,6 dB (13 955) | 30,6 dB |
-| 2026-11-25_175449 | n3 | 14,3 dB (27 571) | 13,9 dB (5 114) | −20,6 dB | −4,2 dB (180) | −4,6 dB (41 982) | 24,5 dB |
-| 2026-11-24_195201 | n78 | 9,3 dB (110 524) | 10,2 dB (12 697) | −20,7 dB | +31,4 dB (40 224) | −4,5 dB (214 535) | 23,6 dB |
-| 2026-11-25_180528 | n78 | 8,7 dB (7 902) | 12,9 dB (1 592) | −20,7 dB | +32,4 dB (1 164) | −4,5 dB (19 979) | 23,8 dB |
+## Los dos tipos de F2
+En OCUDU, el CSI periódico va en un recurso F2 propio. Cuando coincide con un HARQ-ACK, se manda junto con el ACK en un F2 del resource set 1 indicado por el PRI (TS 38.213 §9.2.5.2; `pucch_allocator_impl.cpp:1146-1168`). OCUDU configura `simultaneousHARQ-ACK-CSI = true` (`pucch_config.cpp:40`). En el log del PHY, el F2 HARQ+CSI tiene el campo `ack=`.
 
-Entre paréntesis, cantidad de PUCCH o PUSCH.
+| Log | Banda | Tipo de F2 | Inválidos | Válidos | SINR media de los válidos |
+|---|---|---|---|---|---|
+| 2026-11-25 17:54 | n3 | solo CSI | 40 827 | 177 | −4,1 dB |
+| | | HARQ+CSI | 1 155 | 3 | −6,3 dB |
+| 2026-11-24 19:52 | n78 | solo CSI | 200 576 | 880 | −4,3 dB |
+| | | HARQ+CSI | 13 959 | 39 344 | +32,2 dB |
+
+La SINR media de los inválidos es de −4,5 a −4,6 dB en todos los casos.
 
 ## Lectura
-1. **Potencia: no es el problema.** El F1 y el F2 usan la misma fórmula de potencia (TS 38.213 §7.2.1) y el mismo `p0_nominal` (−90 dBm, valor por defecto de OCUDU, `du_high_config.h:439`). Solo cambian ΔF_PUCCH y Δ_TF, que son unos pocos dB. El F1 del mismo teléfono llega con 9 a 15 dB. Un F2 a −4,5 dB es ruido: es lo que mide el estimador cuando el UE **no transmite** en ese recurso. En n78, cuando el F2 sí llega, llega a +31 dB.
-2. **El F2 tiene dos estados: llega a +31 dB o directamente no llega.** No hay valores intermedios. Subir `p0_nominal` o agregar PRB no cambia nada si el UE no transmite.
-3. **En n3, los pocos CSI "válidos" son falsas alarmas:**
-   - los 180 del log de las 17:54 tienen SINR menor que 5 dB, y 145 de ellos menor que 0 dB;
-   - los 4 bits salen repartidos casi al azar (0010, 1111, 1101, 1100…);
-   - el CSI part 1 no lleva CRC (TS 38.212 §5.3.3.3), así que el detector GLRT deja pasar ruido con una probabilidad de alrededor del 0,4 %.
+1. **El Redmi nunca transmite el F2 "solo CSI", en ninguna banda.**
+   - −4,5 dB es el piso del estimador del F2 con solo ruido, igual en las dos bandas. El estimador DM-RS con suavizado (`port_channel_estimator_average_impl.cpp:280-294`) deja ruido en la "RSRP". El F1 da −20,6 dB con solo ruido porque usa otro estimador (`pucch_detector_format1.cpp:223-231`), así que **la SINR del F1 y la del F2 no se comparan en número**.
+   - Los F2 "solo CSI" válidos son el 0,4 %, todos con SINR baja y bits al azar: son falsas alarmas.
+2. **No es falta de potencia.**
+   - OCUDU pone todos los ΔF_PUCCH en 0 (`lib/scheduler/config/builder/pucch_config.cpp:14-18`). Para el F2 con 4 bits, 1 PRB y 2 símbolos, Δ_TF ≈ +1,8 dB (TS 38.213 §7.2.1). El F2 no sale con menos potencia por RE que los formatos que sí llegan.
+   - En n78 el mismo teléfono manda el F2 HARQ+CSI y llega con +32 dB: o llega fuerte o no llega.
+   - Subir `p0_nominal` o los PRB del F2 no cambia un recurso que el UE no transmite.
+3. **De dónde salen los CQI reales en n78:** todos vienen del F2 HARQ+CSI, del que se decodifica el 74 %. Por eso hay más CQI cuando hay tráfico: el tráfico de bajada genera ACK que coinciden con la ocasión de CSI. No es que el Redmi "mande el CSI cuando tiene subida", como decía la primera versión.
+4. **En n3 no llega ni el F2 HARQ+CSI.**
+   - Los 1 158 slots dan 1 155 con `ack=2` (inválido). Esos ACK pasan a DTX y se retransmiten.
+   - Los F1 con ACK del mismo teléfono llegan con 14 dB.
+   - Hay algo propio de n3 (FDD, 106 PRB a 15 kHz, ubicación de los recursos) que no se identificó.
+   - **En n3 el gNB no tiene ningún CQI real:** los "válidos" son falsas alarmas.
+5. **Las falsas alarmas son coherentes con el detector.**
+   - El CSI part 1 de 4 bits no lleva CRC (TS 38.212 §5.3.3.3 y §6.3.1.2.1).
+   - El detector es un GLRT de máxima verosimilitud con métrica 31·m²/(32·‖x‖² − m²) y umbral 14 (`short_block_detector_impl.cpp:136-139, 204-205`).
+   - El revisor simuló con solo ruido ≈ 0,6 % de falsas alarmas, con bits uniformes. Lo medido da ≈ 0,4 %.
+   - Una falsa alarma actualiza el CQI guardado (`uci_cell_decoder.cpp:248-266`, `ue_cell.cpp:201-210`, `ue_channel_state_manager.cpp:46-53`). Con un CQI 0 se cancelan las retransmisiones.
+   - **Consecuencia:** en n3, el "último CQI válido" con el que el scheduler elige el MCS es un valor al azar. Eso explica los saltos de MCS entre 0 y 26.
+6. **Causas del lado del gNB descartadas:**
+   - **DRX:** está desactivado (`du_high_config.h:136`, `long_cycle = 0`; las configuraciones no lo activan).
+   - **Timing advance:** se actualiza con cualquier UCI de más de 0 dB, incluido el F1 (`cell_event_manager.cpp:791-803`).
+   - **Control de potencia de lazo cerrado:** el del PUSCH no toca el PUCCH, y el del PUCCH está desactivado (`du_high_config.h:548`).
+   - **Ventana de detección:** no hay ninguna que dependa del tráfico.
+   - Por qué el Redmi omite el F2 "solo CSI" queda sin explicar. El Motorola (rnti 0x4603) mandó el 99,8 % de sus F2 en la misma celda el 3/11. D-014 (0 PUSCH OK con pedido de CSI aperiódico) es un antecedente del Redmi, pero con otro síntoma.
 
-   Con esto se corrige lo que se dijo del scheduler en n3: el gNB no se queda con "el último CQI válido", sino con **CQI aleatorios salidos del ruido**, incluido algún CQI 0, que corta la bajada. Eso explica los saltos de MCS entre 0 y 26.
-4. **El Redmi envía el F2 más seguido cuando tiene tráfico de subida.** Medido en n78 el 24/11, segundo a segundo:
+## Qué se puede hacer (propuesto, sin aplicar; siempre con la B210)
+1. **Umbral `cell_cfg.pucch.sinr_threshold`** (−50 a 50 dB, sin valor por defecto). OCUDU trata como no detectado todo PUCCH con menos SINR que el umbral (`uci_indication_selector.cpp:71-79`). No afecta el UCI sobre PUSCH.
+   - **Efecto:** con 0 dB se descartan unas 145 de las 180 falsas alarmas de n3; quedan unas 35 entre 0 y 5 dB.
+   - **Costo:**
+     - se descartan el 5,6 % de los F1 con ACK en n3 y el 7,4 % en n78, que pasan a DTX y se retransmiten;
+     - se descartan el 6,8 % de los SR en n3 y el 8,0 % en n78, que suman latencia de subida.
+   - **No agrega riesgo de RLF:** los contadores se llevan en la MAC, antes del filtro (`uci_cell_decoder.cpp:183, 266`; `rlf_detector.h:73-85`).
+2. **Comparar con la configuración sin CSI** (`gnb_b210_00101_sincsi.yml`). Elimina del todo los CQI al azar, pero también saca el TRS, y eso puede afectar el seguimiento de frecuencia del UE.
+3. **Estudiar la adaptación por CQI con el Motorola**, que manda el CSI.
+4. **Investigar por qué en n3 no llega el F2 HARQ+CSI.** Por ejemplo, comparar en los logs el PRB y los símbolos de los recursos del set 1 en n3 y en n78.
 
-   | PUSCH por segundo | Segundos | F2 válidos |
-   |---|---|---|
-   | 0 | 2352 | 0,6 % |
-   | 1–49 | 2076 | 10,3 % |
-   | 50–199 | 350 | 65,0 % |
-   | 200 o más | 91 | 24,4 % |
+## Otros datos del código
+- `t310 = 1000` ms y `n310 = 1` por defecto (`du_high_config.h:1057` y `:1060`).
+- Lazo cerrado del PUCCH: `enable_closed_loop_pw_control = false` (`du_high_config.h:548`), con objetivo de 6 dB para el F2 (`:556`).
 
-   No es DRX, porque OCUDU lo deja desactivado por defecto (`drx_cfg.long_cycle = 0`, `du_high_config.h:136`) y nuestras configuraciones no lo activan. Es un comportamiento propio del teléfono: ya estaba registrado en D-014, donde el Redmi tampoco mandaba CSI aperiódico y el OnePlus sí. El 3/11, el Motorola (rnti 0x4603) mandó el 99,8 % de sus F2 a 24 dB en la misma celda. Con 200 o más PUSCH por segundo, el CSI coincide más con el PUSCH y viaja en él (UCI on PUSCH, TS 38.213 §9.3). Esa parte no se separó.
-
-## Qué se puede hacer (propuesto, sin aplicar)
-1. **Descartar las falsas alarmas con `cell_cfg.pucch.sinr_threshold`.** OCUDU trata como "nada detectado" a todo PUCCH con SINR menor que ese valor (`uci_indication_selector.cpp:71-79`, `du_high_config_cli11_schema.cpp:1477`). Así el scheduler se quedaría con el último CQI bueno más OLLA, en lugar de CQI al azar.
-   - **Costo:** el umbral se aplica a todos los formatos. Con 0 dB se descartarían el 5,6 % de los F1 con ACK en n3 y el 7,4 % en n78, que el gNB tomaría como DTX y retransmitiría.
-   - Conviene probar −2 y 0 dB y comparar la BLER de bajada y la tasa.
-2. **Para estudiar la adaptación por CQI, usar el Motorola,** que sí manda CSI.
-3. **Descartar `p0_nominal` y `f2_max_nof_rbs`** como solución para el Redmi.
 ## Fuentes externas
-- [Análisis de logs de srsRAN CU/DU con srsUE (parte 2)](https://nuradiocncpts.wordpress.com/2025/01/20/srsran-cu-du-and-srsue-control-plane-log-analysis-part-2/): el gNB intenta decodificar un PUCCH F2 de CSI que el UE nunca transmitió, y la SINR baja es la señal de eso. Es la misma lectura que la de arriba, con srsUE.
-- [srsRAN_Project, discusión #1088](https://github.com/srsran/srsRAN_Project/discussions/1088): un mantenedor explica que la SINR del PUCCH sale del estimador de canal, igual que en el PUSCH, y que con 1 PRB y 2 símbolos se estima con pocas muestras.
-- [srsRAN_Project, issue #449](https://github.com/srsran/srsRAN_Project/issues/449): una falla que aparece con un modelo de UE (Quectel) y no con otros (Nokia, Samsung). Muestra que el comportamiento depende del UE, aunque no es el mismo síntoma.
-- No se encontraron reportes específicos del Redmi ni del CSI periódico omitido en reposo con teléfonos comerciales. Tampoco hay nada en la lista srsran-users con esos términos.
-
-## Otros datos que salieron del código
-- `t310` vale 1000 ms y `n310` vale 1 por defecto en OCUDU (`du_high_config.h:1055-1060`). Es la fuente del "t310 (1 s)" de la guía de Santi.
-- El control de potencia de lazo cerrado del PUCCH está desactivado por defecto (`enable_closed_loop_pw_control = false`, objetivo para F2 de 6 dB).
+- [Análisis de logs de srsRAN CU/DU con srsUE (parte 2)](https://nuradiocncpts.wordpress.com/2025/01/20/srsran-cu-du-and-srsue-control-plane-log-analysis-part-2/): el gNB intenta decodificar un PUCCH F2 de CSI que el UE nunca transmitió, y la SINR baja es la señal de eso.
+- [srsRAN_Project, discusión #1088](https://github.com/srsran/srsRAN_Project/discussions/1088): la SINR del PUCCH sale del estimador de canal, y con 1 PRB y 2 símbolos se estima con pocas muestras.
+- [srsRAN_Project, issue #449](https://github.com/srsran/srsRAN_Project/issues/449): una falla que aparece con un modelo de UE y no con otros.
+- No se encontraron reportes del Redmi ni de UE comerciales que omitan el CSI periódico.
