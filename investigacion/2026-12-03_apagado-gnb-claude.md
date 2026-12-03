@@ -44,3 +44,24 @@ Investigación de Claude, 2026-12-03. Código de OCUDU `release_26_10` (`e0db566
 1. **Capturar el estado de los hilos durante los 5 s** del próximo apagado, solo leyendo: el nombre (`comm`) y `wchan` de cada hilo en `/proc/<pid>/task/*`, desde el host o con `docker exec`. Muestra qué hilo espera a cuál.
 2. **Prueba A/B con la misma configuración, una vez sin `metrics.enable_json` ni `remote_control`.** Es un cambio de configuración y requiere el ok del usuario.
 3. Con la causa identificada, reportarla en el GitLab de OCUDU.
+
+## Prueba 1 con la B210 (2026-12-03, PC de Santi)
+Celda con la opción 1 (`gnb_b210_00101_n78_cpofdm.yml`), métricas JSON y control remoto activos, el panel abierto y dos UE conectados. Se frenó con `stop.sh`. Un vigilante de solo lectura leyó los hilos del gNB cada 0,5 s desde el host.
+
+| Hora (UTC) | Evento |
+|---|---|
+| 15:20:36,565 | `Stopping...` |
+| 15:20:41,490 | `Could not stop application after 5 seconds. Forcing exit.` y "Emergency flush of the logger" |
+| 15:20:41 a 15:21:06 | **El proceso sigue vivo**, con sus 18 hilos dormidos (`gnb`, `main_pool#0-4`, `radio`, `lower_phy_*`, `libusb_event`, `uhd_log`, entre otros) |
+| 15:21:06,646 | Sale con 137: es el SIGKILL de Docker al vencer `stop -t 30` |
+
+**Hallazgo: el SIGKILL que el gNB se manda a sí mismo no tiene efecto en Docker.**
+- El gNB es el PID 1 del contenedor: el entrypoint hace `exec /usr/local/bin/gnb` y `HostConfig.Init` está vacío.
+- El PID 1 de un espacio de nombres de PID solo recibe, desde adentro del espacio, las señales para las que instaló un manejador. SIGKILL no puede tener manejador (pid_namespaces(7)), así que `std::raise(SIGKILL)` (`signal_handling.cpp:34`) se ignora.
+- **Cada apagado forzado tarda entonces todo el plazo de `docker stop`,** 30 s, y termina con el SIGKILL de Docker (137). Eso explica los 137 del 20/11.
+
+**Dónde se traba:** como en los forzados anteriores, el log interno no pasa de `[GNB] Stopping...`. Tampoco hay ninguna línea más del PHY después de ese momento. La parada no llega al DU, así que se traba en `metrics_mngr.stop()` o en el servidor de control remoto.
+
+No se pudo ver en qué espera cada hilo: sin root, `/proc/<pid>/task/*/wchan` devuelve 0 para un proceso de otro usuario, y el gNB corre como root.
+
+**Arreglo posible (sin aplicar):** `init: true` en el servicio `gnb-radio` del compose. Así Docker pone `tini` como PID 1 y el gNB deja de serlo. El SIGKILL del watchdog funcionaría y el apagado forzado terminaría a los ~5 s en lugar de 30 s. No resuelve el bloqueo, solo lo acota.

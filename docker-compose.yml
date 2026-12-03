@@ -86,6 +86,9 @@ services:
 
   gnb-radio:
     profiles: [radio]
+    # tini como PID 1: si el gNB es PID 1, su propio SIGKILL del watchdog de 5 s ("Forcing exit") se ignora
+    # (pid_namespaces(7)) y queda colgado hasta el SIGKILL de docker stop. Ver investigacion/2026-12-03_apagado-gnb-claude.md.
+    init: true
     tty: true
     stdin_open: true
     restart: 'no'
