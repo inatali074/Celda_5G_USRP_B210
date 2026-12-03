@@ -16,6 +16,10 @@ A la mañana otro grupo usaba la B210, y el trabajo fue leer el código de OCUDU
   - el Redmi nunca manda el F2 "solo CSI"; en n78 los CQI vienen del F2 HARQ+CSI (74 %);
   - en n3 no llega ni el F2 HARQ+CSI, y los CSI "válidos" son falsas alarmas al azar;
   - no es potencia: se descarta subir `p0_nominal`.
+  - a la tarde, al investigar por qué en n3 no llega el F2 HARQ+CSI, apareció un error de clasificación:
+    - el 74 % de n78 eran F2 con solo HARQ-ACK;
+    - el Redmi no manda el CSI ni por PUCCH ni por PUSCH, en ninguna banda;
+    - el PUSCH con CSI multiplexado se pierde entero.
   - probado con la B210 en n3 (A baseline, B `sinr_threshold: 0`, C sin CSI): el umbral elimina los CQI al azar y cuesta 2 ACK de 5 815 y el 1,2 % de los SR. Se recomienda `gnb_b210_00101_n3_cpofdm_umbral0.yml`.
   - La primera versión comparaba la SINR del F1 con la del F2 (estimadores distintos) y atribuía el CSI al tráfico de subida; quedó corregida.
 - **Escenario iperf:** las observaciones a la guía de Santi se le pasaron (2026-12-03).
@@ -23,5 +27,4 @@ A la mañana otro grupo usaba la B210, y el trabajo fue leer el código de OCUDU
   - se escribieron, en la carpeta local fuera de git, `observaciones_guia_santi.md` y `plan_ab_formas_onda.md`.
 
 ## Para retomar
-- Investigar por qué en n3 no llega el F2 HARQ+CSI (comparar los recursos del set 1 entre n3 y n78 en los logs).
 - Comparación A/B/A/B de formas de onda según `Escenario IPERF/plan_ab_formas_onda.md`.

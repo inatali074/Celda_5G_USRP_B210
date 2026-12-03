@@ -1,6 +1,13 @@
-# PUCCH F2 del Redmi: el CSI periódico "solo CSI" no se transmite
+# PUCCH F2 del Redmi: el CSI no se transmite (ni por PUCCH ni por PUSCH)
 
 Investigación de Claude, 2026-12-03. Corregida el mismo día después de la revisión de `revisiones/2026-12-03_subagente-claude-pucch-f2-redmi.md`.
+
+> **Segunda corrección (2026-12-03, a la tarde).** Se investigó por qué en n3 no llega el F2 HARQ+CSI (sección final), y la respuesta cambia la lectura de n78.
+> - **El error:** los 39 344 F2 "HARQ+CSI válidos, +32 dB" de n78 eran en realidad **F2 con solo HARQ-ACK**. En TDD se juntan más de 2 bits de ACK, así que van en un F2 del set 1, sin CSI. La primera clasificación separaba por el campo `ack=` y no miraba si la línea traía `csi1=`.
+> - **Los F2 que sí llevan HARQ+CSI** fallan en n78 igual que en n3.
+> - **Conclusión:** el Redmi no manda el CSI de ninguna forma, ni por PUCCH ni dentro del PUSCH, y **ningún CQI del Redmi es real, en ninguna banda**.
+>
+> Lo tachado de abajo quedó superado.
 
 Fuentes:
 - solo lectura de los logs del gNB en la PC de Santi (`~/Descargas/Moviles/5gnacho/logs`);
@@ -18,8 +25,9 @@ En OCUDU, el CSI periódico va en un recurso F2 propio. Cuando coincide con un H
 |---|---|---|---|---|---|
 | 2026-11-25 17:54 | n3 | solo CSI | 40 827 | 177 | −4,1 dB |
 | | | HARQ+CSI | 1 155 | 3 | −6,3 dB |
-| 2026-11-24 19:52 | n78 | solo CSI | 200 576 | 880 | −4,3 dB |
-| | | HARQ+CSI | 13 959 | 39 344 | +32,2 dB |
+| 2026-11-24 19:52 | n78 | solo CSI | 200 576 | 880 | −4,7 dB |
+| | | HARQ+CSI (con `csi1=`) | 13 959 | 73 | −5,3 dB |
+| | | solo HARQ-ACK (sin `csi1=`, varios bits) | 12 | 39 259 | +32,7 dB |
 
 La SINR media de los inválidos es de −4,5 a −4,6 dB en todos los casos.
 
@@ -31,8 +39,8 @@ La SINR media de los inválidos es de −4,5 a −4,6 dB en todos los casos.
    - OCUDU pone todos los ΔF_PUCCH en 0 (`lib/scheduler/config/builder/pucch_config.cpp:14-18`). Para el F2 con 4 bits, 1 PRB y 2 símbolos, Δ_TF ≈ +1,8 dB (TS 38.213 §7.2.1). El F2 no sale con menos potencia por RE que los formatos que sí llegan.
    - En n78 el mismo teléfono manda el F2 HARQ+CSI y llega con +32 dB: o llega fuerte o no llega.
    - Subir `p0_nominal` o los PRB del F2 no cambia un recurso que el UE no transmite.
-3. **De dónde salen los CQI reales en n78:** todos vienen del F2 HARQ+CSI, del que se decodifica el 74 %. Por eso hay más CQI cuando hay tráfico: el tráfico de bajada genera ACK que coinciden con la ocasión de CSI. No es que el Redmi "mande el CSI cuando tiene subida", como decía la primera versión.
-4. **En n3 no llega ni el F2 HARQ+CSI.**
+3. ~~**De dónde salen los CQI reales en n78:** todos vienen del F2 HARQ+CSI, del que se decodifica el 74 %.~~ **Corregido:** ese 74 % eran F2 con solo HARQ-ACK. En n78 tampoco llega ningún CSI real (ver la sección final).
+4. **En n3 no llega ni el F2 HARQ+CSI** (en n78 tampoco: ver la sección final).
    - Los 1 158 slots dan 1 155 con `ack=2` (inválido). Esos ACK pasan a DTX y se retransmiten.
    - Los F1 con ACK del mismo teléfono llegan con 14 dB.
    - Hay algo propio de n3 (FDD, 106 PRB a 15 kHz, ubicación de los recursos) que no se identificó.
@@ -57,7 +65,7 @@ La SINR media de los inválidos es de −4,5 a −4,6 dB en todos los casos.
    - **No agrega riesgo de RLF:** los contadores se llevan en la MAC, antes del filtro (`uci_cell_decoder.cpp:183, 266`; `rlf_detector.h:73-85`).
 2. **Comparar con la configuración sin CSI** (`gnb_b210_00101_sincsi.yml`). Elimina del todo los CQI al azar, pero también saca el TRS, y eso puede afectar el seguimiento de frecuencia del UE.
 3. **Estudiar la adaptación por CQI con el Motorola**, que manda el CSI.
-4. **Investigar por qué en n3 no llega el F2 HARQ+CSI.** Por ejemplo, comparar en los logs el PRB y los símbolos de los recursos del set 1 en n3 y en n78.
+4. ~~**Investigar por qué en n3 no llega el F2 HARQ+CSI.**~~ Hecho: no es propio de n3 (sección final).
 
 ## Otros datos del código
 - `t310 = 1000` ms y `n310 = 1` por defecto (`du_high_config.h:1057` y `:1060`).
@@ -113,3 +121,49 @@ En el log del PHY, `ack=2` es el valor que se usa para una carga inválida (`inc
    Queda como limitación.
 
 **Conclusión:** para n3 con el Redmi, `pucch.sinr_threshold: 0` es la opción recomendada. Saca los CQI al azar sin perder ACK y sin tocar el CSI-RS ni el TRS. No mejora la adaptación de enlace en sí: el gNB sigue sin CQI reales en n3 y se apoya solo en los ACK.
+
+## Por qué en n3 no llega el F2 HARQ+CSI (2026-12-03, a la tarde; solo logs, sin prender nada)
+**No es propio de n3: tampoco llega en n78.** Se clasificó cada F2 según su contenido: si trae `csi1=`, si trae `ack=` o si trae los dos. Fuentes: los logs internos de la PC de Santi del 24/11, del 3/11 y de hoy.
+
+**1. Recursos.** Los F2 HARQ+CSI usan los mismos recursos del set 1 en las dos bandas:
+- PRB 6, símbolos 0–1;
+- PRB 44, símbolos 2–3 (n78);
+- PRB 99, símbolos 2–3 (n3).
+
+Fallan igual en todos (SINR −5 dB, el piso de ruido), mientras que en esos mismos recursos los F2 con solo HARQ-ACK de n78 llegan con +32,7 dB. No es el PRB ni los símbolos.
+
+**2. Hoy, en n78:** 0 F2 HARQ+CSI decodificados de 48 en una corrida y de 210 en otra. En esas corridas, los F2 con solo HARQ llegan bien (652 de 655).
+
+**3. CSI dentro del PUSCH.** Cuando el CSI coincide con un PUSCH, va multiplexado en el PUSCH (`uci_allocator_impl.cpp:297-322`). En el Redmi, **ese PUSCH falla casi siempre**:
+
+| Log | PUSCH con CSI: CRC OK / total | PUSCH sin CSI: CRC OK / total |
+|---|---|---|
+| n78, 24/11 | 3 / 15 482 (0,02 %) | 129 953 / 197 798 (66 %) |
+| n78, hoy (13:42) | 0 / 182 | 2 856 / 3 920 (73 %) |
+| n3, hoy, corrida A | 0 / 13 | 556 / 619 (90 %) |
+| n3, hoy, corrida B | 0 / 4 | 1 104 / 1 241 (89 %) |
+
+- **Por qué falla todo el PUSCH:** el gNB decodifica el PUSCH suponiendo que una parte de los RE lleva el CSI (rate matching de UCI on PUSCH, TS 38.212 §6.2.7). Si el UE no pone el CSI, el reparto de RE no coincide y falla también el bloque de datos.
+- **Es el mismo síntoma que D-014:** con pedido de CSI aperiódico, 0 PUSCH OK.
+
+**4. Comparación con otros teléfonos** (logs del 3/11, por corrida y por RNTI):
+- **Los UE que sí mandan el CSI por F2** (56 a 99,9 % válidos, entre ellos el Motorola) decodifican normalmente el PUSCH con CSI: 66 a 100 % de CRC OK, igual que sus PUSCH sin CSI.
+- **Los UE con ≈ 0,5 % de F2 válidos** (el Redmi, en varias reconexiones) tienen 0 % de CRC OK en el PUSCH con CSI.
+
+El receptor del gNB funciona, así que la causa está en el UE.
+
+**Conclusión:**
+- **El Redmi no transmite el CSI de ninguna forma:** ni F2 solo CSI, ni F2 HARQ+CSI, ni CSI en el PUSCH, en ninguna banda. Sí transmite bien el F2 con solo HARQ-ACK.
+- **Por eso:**
+  - todos los CQI que el gNB tuvo del Redmi son falsas alarmas, también en n78. Entre ellos están los CQI 0 que cortaron la bajada en los casos 3 y 3b;
+  - cada PUSCH que coincide con una ocasión de CSI se pierde entero. En n78 el 24/11 fueron 15 482 PUSCH, el 19 % de todos los CRC KO de ese log.
+- **Por qué el Redmi ignora la configuración de CSI no se identificó:** haría falta el log del módem del teléfono.
+- **Fuentes externas:** no se encontraron reportes de este comportamiento en srsRAN ni en OCUDU.
+  - La lista de UE comerciales probados de srsRAN incluye Redmi Note 10 y 12 5G, pero solo como "funciona".
+  - En la [discusión #796](https://github.com/srsran/srsRAN_Project/discussions/796), el F2 se vuelve inválido con un Telit, pero el UE tiene la subida débil, que no es este caso.
+
+**Consecuencia para las configuraciones:**
+- **Con el Redmi, la configuración sin CSI** (`gnb_b210_00101_n3_cpofdm_sincsi.yml`, o la equivalente en n78) **también evita perder esos PUSCH**.
+- **`pucch.sinr_threshold`** solo filtra el PUCCH: saca las falsas alarmas, pero no evita la pérdida de esos PUSCH.
+
+No se agrega ninguna prueba nueva: queda como conclusión y limitación.

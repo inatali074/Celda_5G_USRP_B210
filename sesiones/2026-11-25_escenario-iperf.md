@@ -48,9 +48,15 @@ Escenario pedido por los docentes: cargar la celda con iperf3 desde el Redmi (SI
 - **P-004:** el 24/11 n3 colapsó dos veces por tiempo real. Desde las 20:11 la CPU quedó en "powersave" (≈ 3,5 GHz); dato de Santi. El 25/11, con la celda recién arrancada, hubo ~18–24 UL busy/s en n3 y ~4/s en n78.
 
 ## Para retomar
-- Revisar en el scheduler de OCUDU cómo trata un CSI inválido o un CQI 0, y probar `p0_nominal` del PUCCH o más PRB en el F2.
+- ~~Revisar en el scheduler de OCUDU cómo trata un CSI inválido o un CQI 0, y probar `p0_nominal` del PUCCH o más PRB en el F2~~: hecho el 2026-12-03.
+  - el scheduler, en el commit `fd29649`;
+  - `p0_nominal` y los PRB del F2 se descartaron, porque el Redmi no transmite el F2 de solo CSI: no es potencia.
+  - Ver `investigacion/2026-12-03_pucch-f2-redmi-claude.md`.
 - Alternar CP-OFDM y DFT-s-OFDM en la misma sesión para cuantificar la diferencia.
-- El gNB tarda en frenar ("Could not stop application after 5 seconds. Forcing exit."): investigarlo.
+- ~~El gNB tarda en frenar ("Could not stop application after 5 seconds. Forcing exit."): investigarlo~~: hecho el 2026-12-03.
+  - la traba está en la parada de los streams de UHD;
+  - `init: true` la acota a 5 s.
+  - Ver `investigacion/2026-12-03_apagado-gnb-claude.md`.
 - ~~Pasarle a Santi seis observaciones sobre su guía~~: hecho el 2026-12-03 (ver `sesiones/2026-12-03_pucch-apagado.md`).
 
 ## Instalación en otra PC desde GitHub (tarde)
