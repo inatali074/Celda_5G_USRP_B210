@@ -53,9 +53,7 @@ La SINR media de los inválidos es de −4,5 a −4,6 dB en todos los casos.
 ## Qué se puede hacer (propuesto, sin aplicar; siempre con la B210)
 1. **Umbral `cell_cfg.pucch.sinr_threshold`** (−50 a 50 dB, sin valor por defecto). OCUDU trata como no detectado todo PUCCH con menos SINR que el umbral (`uci_indication_selector.cpp:71-79`). No afecta el UCI sobre PUSCH.
    - **Efecto:** con 0 dB se descartan unas 145 de las 180 falsas alarmas de n3; quedan unas 35 entre 0 y 5 dB.
-   - **Costo:**
-     - se descartan el 5,6 % de los F1 con ACK en n3 y el 7,4 % en n78, que pasan a DTX y se retransmiten;
-     - se descartan el 6,8 % de los SR en n3 y el 8,0 % en n78, que suman latencia de subida.
+   - ~~**Costo:** se descartan el 5,6 % de los F1 con ACK en n3 y el 7,4 % en n78, y el 6,8 % y el 8,0 % de los SR.~~ **Corregido con la prueba de la B210 (abajo):** esos F1 con ACK por debajo de 0 dB ya eran inválidos (`ack=2`), así que el costo real es casi nulo.
    - **No agrega riesgo de RLF:** los contadores se llevan en la MAC, antes del filtro (`uci_cell_decoder.cpp:183, 266`; `rlf_detector.h:73-85`).
 2. **Comparar con la configuración sin CSI** (`gnb_b210_00101_sincsi.yml`). Elimina del todo los CQI al azar, pero también saca el TRS, y eso puede afectar el seguimiento de frecuencia del UE.
 3. **Estudiar la adaptación por CQI con el Motorola**, que manda el CSI.
@@ -70,3 +68,48 @@ La SINR media de los inválidos es de −4,5 a −4,6 dB en todos los casos.
 - [srsRAN_Project, discusión #1088](https://github.com/srsran/srsRAN_Project/discussions/1088): la SINR del PUCCH sale del estimador de canal, y con 1 PRB y 2 símbolos se estima con pocas muestras.
 - [srsRAN_Project, issue #449](https://github.com/srsran/srsRAN_Project/issues/449): una falla que aparece con un modelo de UE y no con otros.
 - No se encontraron reportes del Redmi ni de UE comerciales que omitan el CSI periódico.
+
+## Prueba con la B210 (2026-12-03, PC de Santi)
+Tres corridas seguidas en n3 con CP-OFDM. Las personas prendieron y apagaron la celda; el Redmi estuvo en el mismo lugar en las tres.
+
+| Corrida | Configuración | Qué cambia |
+|---|---|---|
+| A | `gnb_b210_00101_n3_cpofdm.yml` | baseline |
+| B | `gnb_b210_00101_n3_cpofdm_umbral0.yml` | `pucch.sinr_threshold: 0` |
+| C | `gnb_b210_00101_n3_cpofdm_sincsi.yml` | `csi.csi_rs_enabled: false` y `pucch.nof_cell_csi_res: 0` |
+
+Lo de abajo se contó en el log interno de cada corrida (`logs/2026-12-03_140137`, `_140440` y `_140903` en la PC de Santi) y en la consola de métricas. La consola se guardó aparte, porque Docker la borra en el arranque siguiente.
+
+| | A, baseline | B, umbral 0 dB | C, sin CSI |
+|---|---|---|---|
+| Segundos con el Redmi en la consola | 34 | 70 | 95 |
+| F2 solo CSI: inválidos / "válidos" | 1 369 / 5 | 2 350 / 9 | no hay F2 |
+| F2 HARQ+CSI: inválidos / válidos | 82 / 0 | 279 / 1 (−3 dB) | no hay F2 |
+| Segundos con CQI informado | 5 (CQI 2, 6, 7, 13, 14) | 0 | 0 |
+| MCS de bajada (mín–máx, media) | 1–25, 13,0 | 3–11, 7,4 | 1–6, 4,7 |
+| NOK de bajada | 25,4 % de 2 386 | 35,3 % de 8 944 | 16,8 % de 2 025 |
+| Throughput medio de bajada | 732 kbit/s | 1 085 kbit/s | 113 kbit/s |
+| F1 con ACK: ACK / NACK / inválidos (`ack=2`) | 1 767 / 1 / 100 | 5 539 / 6 / 270 | 1 625 / 1 / 59 |
+| F1 con ACK por debajo de 0 dB | 101: 100 inválidos y 1 NACK | 272: 270 inválidos y **2 ACK** | 61 |
+| SR por debajo de 0 dB | 9 de 266 | 8 de 648 | 22 de 514 |
+| Segundos con la subida saturada (`ovl` en la consola) | 6 | 50 | 41 |
+
+En el log del PHY, `ack=2` es el valor que se usa para una carga inválida (`include/ocudu/phy/upper/channel_processors/pucch/formatters.h:296`).
+
+**Lectura:**
+1. **El umbral hace lo que se buscaba.**
+   - Los F2 "válidos" de B tienen todos SINR menor que 0 dB, así que el scheduler no recibe ninguna falsa alarma.
+   - El CQI queda sin valor y el MCS sube de a poco solo con los ACK (OLLA), sin los saltos de 1 a 25 de la baseline.
+2. **El costo es casi nulo: 2 ACK buenos de 5 815 y 1,2 % de los SR.**
+   - El costo estimado antes (5–8 % de los ACK) estaba mal: contaba F1 que ya eran inválidos.
+   - Los F1 que el teléfono manda llegan con unos 12 dB, lejos del umbral.
+3. **La configuración sin CSI también elimina los CQI al azar, pero saca el CSI-RS y el TRS.** Con C, el MCS quedó entre 1 y 6.
+   - El tráfico de C fue mucho menor (113 kbit/s), así que eso no alcanza para decir que el TRS haga falta.
+4. **El NOK de bajada no se puede comparar entre corridas:**
+   - la carga fue distinta, y segundo a segundo el NOK sube con la carga (de 4 a 33 % en B);
+   - la saturación de la subida (`ovl`) varió;
+   - los NACK y los ACK perdidos que registra el PHY no alcanzan para explicar todos los NOK del scheduler, por ejemplo en B: 129 TB descartados por máximo de retransmisiones.
+
+   Queda como limitación.
+
+**Conclusión:** para n3 con el Redmi, `pucch.sinr_threshold: 0` es la opción recomendada. Saca los CQI al azar sin perder ACK y sin tocar el CSI-RS ni el TRS. No mejora la adaptación de enlace en sí: el gNB sigue sin CQI reales en n3 y se apoya solo en los ACK.

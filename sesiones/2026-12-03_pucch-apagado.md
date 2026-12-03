@@ -15,13 +15,13 @@ A la mañana otro grupo usaba la B210, y el trabajo fue leer el código de OCUDU
 - **PUCCH F2 del Redmi** (`investigacion/2026-12-03_pucch-f2-redmi-claude.md`), revisada por un subagente de Claude porque Codex no estaba disponible (`revisiones/2026-12-03_subagente-claude-pucch-f2-redmi.md`):
   - el Redmi nunca manda el F2 "solo CSI"; en n78 los CQI vienen del F2 HARQ+CSI (74 %);
   - en n3 no llega ni el F2 HARQ+CSI, y los CSI "válidos" son falsas alarmas al azar;
-  - no es potencia: se descarta subir `p0_nominal`. Se propone `cell_cfg.pucch.sinr_threshold` contra la configuración sin CSI.
+  - no es potencia: se descarta subir `p0_nominal`.
+  - probado con la B210 en n3 (A baseline, B `sinr_threshold: 0`, C sin CSI): el umbral elimina los CQI al azar y cuesta 2 ACK de 5 815 y el 1,2 % de los SR. Se recomienda `gnb_b210_00101_n3_cpofdm_umbral0.yml`.
   - La primera versión comparaba la SINR del F1 con la del F2 (estimadores distintos) y atribuía el CSI al tráfico de subida; quedó corregida.
 - **Escenario iperf:** las observaciones a la guía de Santi se le pasaron (2026-12-03).
   - la propuesta de escenarios para los docentes ya está presentada (texto en el chat);
   - se escribieron, en la carpeta local fuera de git, `observaciones_guia_santi.md` y `plan_ab_formas_onda.md`.
 
 ## Para retomar
-- Con la B210: `cell_cfg.pucch.sinr_threshold` 0 dB contra `gnb_b210_00101_sincsi.yml` en n3 (requiere el ok para la configuración y para transmitir).
 - Investigar por qué en n3 no llega el F2 HARQ+CSI (comparar los recursos del set 1 entre n3 y n78 en los logs).
 - Comparación A/B/A/B de formas de onda según `Escenario IPERF/plan_ab_formas_onda.md`.
