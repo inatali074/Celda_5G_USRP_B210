@@ -86,7 +86,7 @@ Continúa `sesiones/2026-11-17_panel-grilla-dft-ulbusy.md`. Celda en tachoPC con
   - revisarlo por adb con USB (`dumpsys carrier_config`, la operadora asignada y los APN);
   - preguntarle al profesor qué era el "ARN" (puede ser el nombre de la operadora en la SIM, el SPN);
   - dejarlo documentado como está.
-- **Decidir** si las pruebas del Redmi (cambio de SIM y APN `ims`) van al informe.
+- ~~**Decidir** si las pruebas del Redmi (cambio de SIM y APN `ims`) van al informe.~~ No van: descartado por el usuario (2026-12-03).
 - **Opcional:** bajar TS 34.108 para confirmar el valor 001/01 de la USIM de prueba.
 - **Descartado por el usuario:**
   - una configuración del gNB sin volcado IQ;

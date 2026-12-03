@@ -28,3 +28,6 @@ A la mañana otro grupo usaba la B210, y el trabajo fue leer el código de OCUDU
 
 ## Para retomar
 - Nada pendiente del escenario iperf. La comparación A/B de formas de onda se descartó por decisión del usuario (2026-12-03): la diferencia queda como cualitativa y la limitación está en el Google Doc.
+- **Descartado por el usuario (2026-12-03):** medir la calidad de la llamada SIP, probar `zeroCorrelationZoneConfig`, P-003 y llevar el IMS del Redmi al informe.
+- **Informe final:** lo editan los compañeros en el Drive. Se leyó entero y se le pasó al usuario la lista de correcciones (CSI del Redmi, DFT-s-OFDM con el ensayo iperf, throughput de n3 ya medido, explicación del PUCCH y +57 % en la pestaña iperf, y detalles menores).
+- Cerrado el pendiente del 20/11 sobre el código 137 al frenar.
