@@ -8,6 +8,8 @@ Otro grupo usaba la B210: todo fue lectura de código de OCUDU `release_26_10` y
   - el gNB se mata solo a los 5 s del SIGTERM;
   - se traba en la parada de métricas o del control remoto, antes del DU;
   - fueron forzados 5 de 14 apagados el 3/11 y los 7 del escenario iperf.
+  - prueba 1 con la B210: el SIGKILL del watchdog no tenía efecto porque el gNB era el PID 1 del contenedor, y cada apagado forzado esperaba los 30 s de `docker stop`;
+  - arreglo `init: true` en `gnb-radio` (commit `93bb445`), copiado a la PC de Santi y verificado con la B210: el apagado forzado terminó a los 4,96 s.
 - **PUCCH F2 del Redmi** (`investigacion/2026-12-03_pucch-f2-redmi-claude.md`), revisada por un subagente de Claude porque Codex no estaba disponible (`revisiones/2026-12-03_subagente-claude-pucch-f2-redmi.md`):
   - el Redmi nunca manda el F2 "solo CSI"; en n78 los CQI vienen del F2 HARQ+CSI (74 %);
   - en n3 no llega ni el F2 HARQ+CSI, y los CSI "válidos" son falsas alarmas al azar;
@@ -18,9 +20,7 @@ Otro grupo usaba la B210: todo fue lectura de código de OCUDU `release_26_10` y
   - se escribieron, en la carpeta local fuera de git, `observaciones_guia_santi.md` y `plan_ab_formas_onda.md`.
 
 ## Para retomar
-- Pruebas del apagado con la B210 (nada simulado, decisión del usuario): leer los hilos durante un apagado real y una corrida sin métricas JSON ni control remoto. El gNB lo inicia una persona.
+- Prueba 2 del apagado con la B210 (nada simulado, decisión del usuario): una corrida sin métricas JSON ni control remoto. El gNB lo inicia una persona.
 - Con la B210: `cell_cfg.pucch.sinr_threshold` 0 dB contra `gnb_b210_00101_sincsi.yml` en n3 (requiere el ok para la configuración y para transmitir).
 - Investigar por qué en n3 no llega el F2 HARQ+CSI (comparar los recursos del set 1 entre n3 y n78 en los logs).
 - Comparación A/B/A/B de formas de onda según `Escenario IPERF/plan_ab_formas_onda.md`.
-- Corregir en el Google Doc del escenario la frase que propone más potencia o más PRB para el PUCCH.
-- Corregir otra vez el Google Doc con la versión revisada del PUCCH.

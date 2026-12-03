@@ -64,4 +64,20 @@ Celda con la opción 1 (`gnb_b210_00101_n78_cpofdm.yml`), métricas JSON y contr
 
 No se pudo ver en qué espera cada hilo: sin root, `/proc/<pid>/task/*/wchan` devuelve 0 para un proceso de otro usuario, y el gNB corre como root.
 
-**Arreglo posible (sin aplicar):** `init: true` en el servicio `gnb-radio` del compose. Así Docker pone `tini` como PID 1 y el gNB deja de serlo. El SIGKILL del watchdog funcionaría y el apagado forzado terminaría a los ~5 s en lugar de 30 s. No resuelve el bloqueo, solo lo acota.
+**Arreglo posible (aplicado después, ver abajo):** `init: true` en el servicio `gnb-radio` del compose. Así Docker pone `tini` como PID 1 y el gNB deja de serlo. El SIGKILL del watchdog funcionaría y el apagado forzado terminaría a los ~5 s en lugar de 30 s. No resuelve el bloqueo, solo lo acota.
+
+## Verificación de `init: true` con la B210 (2026-12-03, PC de Santi)
+`init: true` quedó en el servicio `gnb-radio` (commit `93bb445`) y se copió a la PC de Santi. Se prendió la celda en n78 (menú 1 de `start.sh`), con un UE conectado.
+
+- **En marcha:** `HostConfig.Init` = `true`. El PID 1 del contenedor es `docker-init` (tini) y `gnb` es su hijo.
+- **Apagado** (`docker logs -t` y `State.FinishedAt`, UTC):
+
+| Hora | Evento |
+|---|---|
+| 16:29:28,005 | `Stopping...` |
+| 16:29:32,787 | `Could not stop application after 5 seconds. Forcing exit.` |
+| 16:29:32,965 | El contenedor termina, con código 137 |
+
+**Resultado:** el SIGKILL del watchdog ahora mata al gNB. El apagado forzado tardó 4,96 s en lugar de 30 s. El 137 se mantiene: tini termina con 128 + 9 cuando el hijo muere por SIGKILL.
+
+Fue otra vez un apagado forzado, sin `Stopping DU...`. El bloqueo sigue y `init: true` solo lo acota. La causa (`metrics_mngr.stop()` o el control remoto) queda para la prueba 2.
