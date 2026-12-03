@@ -51,7 +51,7 @@ Escenario pedido por los docentes: cargar la celda con iperf3 desde el Redmi (SI
 - Revisar en el scheduler de OCUDU cómo trata un CSI inválido o un CQI 0, y probar `p0_nominal` del PUCCH o más PRB en el F2.
 - Alternar CP-OFDM y DFT-s-OFDM en la misma sesión para cuantificar la diferencia.
 - El gNB tarda en frenar ("Could not stop application after 5 seconds. Forcing exit."): investigarlo.
-- Pasarle a Santi seis observaciones sobre su guía (RLC max ReTxs, fuente de t310, picos con 51/106 PRB para CP-OFDM, entre otras).
+- ~~Pasarle a Santi seis observaciones sobre su guía~~: hecho el 2026-12-03 (ver `sesiones/2026-12-03_pucch-apagado.md`).
 
 ## Instalación en otra PC desde GitHub (tarde)
 - El escenario iperf salió del repo público (commit `9715c41`); queda local y en el Drive.

@@ -13,7 +13,7 @@ Otro grupo usaba la B210: todo fue lectura de código de OCUDU `release_26_10` y
   - en n3 no llega ni el F2 HARQ+CSI, y los CSI "válidos" son falsas alarmas al azar;
   - no es potencia: se descarta subir `p0_nominal`. Se propone `cell_cfg.pucch.sinr_threshold` contra la configuración sin CSI.
   - La primera versión comparaba la SINR del F1 con la del F2 (estimadores distintos) y atribuía el CSI al tráfico de subida; quedó corregida.
-- **Escenario iperf:**
+- **Escenario iperf:** las observaciones a la guía de Santi se le pasaron (2026-12-03).
   - la propuesta de escenarios para los docentes ya está presentada (texto en el chat);
   - se escribieron, en la carpeta local fuera de git, `observaciones_guia_santi.md` y `plan_ab_formas_onda.md`.
 
@@ -23,5 +23,4 @@ Otro grupo usaba la B210: todo fue lectura de código de OCUDU `release_26_10` y
 - Investigar por qué en n3 no llega el F2 HARQ+CSI (comparar los recursos del set 1 entre n3 y n78 en los logs).
 - Comparación A/B/A/B de formas de onda según `Escenario IPERF/plan_ab_formas_onda.md`.
 - Corregir en el Google Doc del escenario la frase que propone más potencia o más PRB para el PUCCH.
-- Pasarle a Santi las observaciones.
 - Corregir otra vez el Google Doc con la versión revisada del PUCCH.
